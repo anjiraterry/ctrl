@@ -16,10 +16,19 @@ async function getHomeProducts(): Promise<Product[]> {
     const { data, error } = await supabase
       .from("products")
       .select(PRODUCT_PUBLIC_COLUMNS)
-      .eq("is_featured", true)
       .or("is_active.is.null,is_active.eq.true");
-    if (error || !data) return [];
-    return data as Product[];
+
+    if (!error && data) {
+      return data as Product[];
+    }
+
+    // Fallback query if optional columns are not migrated yet
+    const { data: fallbackData, error: fallbackError } = await supabase
+      .from("products")
+      .select("id, title, old_price, price, stock, img, category_id, subcategory, link");
+
+    if (fallbackError || !fallbackData) return [];
+    return fallbackData as Product[];
   } catch {
     return [];
   }

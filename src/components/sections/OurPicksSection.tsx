@@ -1,13 +1,35 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import SkateDeckRail, { SkateDeck } from "@/components/ui/skate-deck-rail";
 import { Product } from "@/types";
 import { formatNaira } from "@/lib/price";
+import { productService } from "@/services/productService";
 
 export default function OurPicksSection({ products }: { products: Product[] }) {
-  const picked = products.filter((p) => Boolean(p.is_featured));
+  const [fetchedProducts, setFetchedProducts] = useState<Product[]>([]);
+
+  useEffect(() => {
+    if (products.length > 0) return;
+    let active = true;
+    productService
+      .list()
+      .then((list) => {
+        if (active && Array.isArray(list) && list.length > 0) {
+          setFetchedProducts(list);
+        }
+      })
+      .catch(() => {
+        // Keep empty state if API also fails
+      });
+    return () => {
+      active = false;
+    };
+  }, [products]);
+
+  const effectiveProducts = products.length > 0 ? products : fetchedProducts;
+  const picked = effectiveProducts.filter((p) => Boolean(p.is_featured));
 
   if (picked.length === 0) {
     return (
@@ -24,7 +46,7 @@ export default function OurPicksSection({ products }: { products: Product[] }) {
               CURATED ROTATION
             </p>
             <p className="text-sm text-neutral-500 mt-2">
-              No products have been tagged as Our Picks yet.
+              No products available yet.
             </p>
           </div>
           <Link
@@ -41,7 +63,7 @@ export default function OurPicksSection({ products }: { products: Product[] }) {
   const deckItems: SkateDeck[] = picked.map((p) => ({
     id: p.id,
     name: p.title,
-    series: "PR3SSCTRL PICK",
+    series: p.is_featured ? "OUR PICK" : p.is_trending ? "TRENDING" : "PR3SSCTRL",
     tag: formatNaira(p.price),
     description:
       p.description ||
