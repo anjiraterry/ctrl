@@ -166,14 +166,28 @@ export function SkateDeckRail({
           {items.map((item, i) => {
             const offset = getOffset(i);
             const isActive = offset === 0;
-            const isVisible = Math.abs(offset) <= 3;
+            const maxOffset = count >= 9 ? 4 : Math.min(3, Math.floor((count - 1) / 2));
+            const isMounted = Math.abs(offset) <= maxOffset;
+            const isGhostEdge = count >= 9 && Math.abs(offset) === 4;
             const isFallback = !!failed[item.id];
 
-            if (!isVisible) return null;
+            if (!isMounted) return null;
 
             const translateX = offset * 300;
-            const scale = isActive ? 1.08 : Math.abs(offset) === 1 ? 0.84 : 0.72;
-            const opacity = isActive ? 1 : Math.abs(offset) === 1 ? 0.75 : 0.4;
+            const scale = isActive
+              ? 1.08
+              : Math.abs(offset) === 1
+                ? 0.84
+                : Math.abs(offset) <= 3
+                  ? 0.72
+                  : 0.64;
+            const opacity = isGhostEdge
+              ? 0
+              : isActive
+                ? 1
+                : Math.abs(offset) === 1
+                  ? 0.75
+                  : 0.4;
             const zIndex = isActive ? 30 : 20 - Math.abs(offset);
             const rotateY = offset === 0 ? 0 : offset < 0 ? 12 : -12;
 
@@ -203,54 +217,53 @@ export function SkateDeckRail({
               </>
             );
 
-            const sharedStyle: React.CSSProperties = {
-              transform: `translate3d(${translateX}px, 0, 0) scale(${scale}) perspective(1000px) rotateY(${rotateY}deg)`,
-              opacity,
-              zIndex,
-            };
-
-            const sharedClassName =
-              "group absolute flex flex-col items-center cursor-pointer outline-none transition-all duration-500 ease-out";
-
-            if (isActive && item.href) {
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  aria-label={item.name}
-                  onClick={(e) => {
-                    if (didDrag.current) {
-                      e.preventDefault();
-                      didDrag.current = false;
-                    }
-                  }}
-                  className={sharedClassName}
-                  style={sharedStyle}
-                >
-                  {cardContent}
-                </Link>
-              );
-            }
-
             return (
-              <button
+              <div
                 key={item.id}
-                type="button"
-                onClick={() => {
-                  if (didDrag.current) {
-                    didDrag.current = false;
-                    return;
-                  }
-                  setPlaying(false);
-                  choose(i);
+                aria-hidden={isGhostEdge || undefined}
+                className={`group absolute flex flex-col items-center transition-[transform,opacity] duration-500 ease-out will-change-transform ${
+                  isGhostEdge ? "pointer-events-none" : ""
+                }`}
+                style={{
+                  transform: `translate3d(${translateX}px, 0, 0) scale(${scale}) perspective(1000px) rotateY(${rotateY}deg)`,
+                  opacity,
+                  zIndex,
                 }}
-                aria-label={item.name}
-                aria-pressed={isActive}
-                className={sharedClassName}
-                style={sharedStyle}
               >
-                {cardContent}
-              </button>
+                {isActive && item.href ? (
+                  <Link
+                    href={item.href}
+                    aria-label={item.name}
+                    onClick={(e) => {
+                      if (didDrag.current) {
+                        e.preventDefault();
+                        didDrag.current = false;
+                      }
+                    }}
+                    className="flex flex-col items-center cursor-pointer outline-none"
+                  >
+                    {cardContent}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    tabIndex={isGhostEdge ? -1 : undefined}
+                    onClick={() => {
+                      if (didDrag.current) {
+                        didDrag.current = false;
+                        return;
+                      }
+                      setPlaying(false);
+                      choose(i);
+                    }}
+                    aria-label={item.name}
+                    aria-pressed={isActive}
+                    className="flex flex-col items-center cursor-pointer outline-none"
+                  >
+                    {cardContent}
+                  </button>
+                )}
+              </div>
             );
           })}
         </div>
